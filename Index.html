@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <style>
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        text-align: center;
+        padding: 20px;
+        background-color: #eee;
+      }
+      .card {
+        background: white;
+        padding: 20px;
+        border-radius: 12px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        max-width: 500px;
+        margin: auto;
+      }
+      h2 {
+        color: #333;
+        margin-top: 0;
+      }
+      button {
+        background-color: #007bff;
+        color: white;
+        padding: 12px 24px;
+        border: none;
+        border-radius: 50px;
+        font-size: 16px;
+        font-weight: bold;
+        cursor: pointer;
+        transition: 0.3s;
+        margin: 15px 0;
+        width: 100%;
+      }
+      button:hover {
+        background-color: #0056b3;
+      }
+      button:disabled {
+        background-color: #ccc;
+        cursor: not-allowed;
+      }
+      #status {
+        margin: 15px 0;
+        font-size: 14px;
+      }
+      .error {
+        color: #d9534f;
+        font-weight: bold;
+      }
+      .success {
+        color: #28a745;
+        font-weight: bold;
+      }
+      #form-wrapper {
+        display: none;
+        margin-top: 20px;
+        border-top: 1px solid #ddd;
+        padding-top: 20px;
+      }
+      iframe {
+        width: 100%;
+        height: 80vh;
+        border: none;
+      }
+      .loader {
+        border: 4px solid #f3f3f3;
+        border-top: 4px solid #3498db;
+        border-radius: 50%;
+        width: 20px;
+        height: 20px;
+        animation: spin 2s linear infinite;
+        display: inline-block;
+        vertical-align: middle;
+        margin-right: 10px;
+      }
+      @keyframes spin {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h2>📍 Cek Lokasi Presensi</h2>
+      <p id="instruction">
+        Izinkan akses lokasi untuk membuka formulir presensi.
+      </p>
+
+      <button id="btn-check" onclick="getLocation()">Mulai Cek Lokasi</button>
+      <div id="status"></div>
+
+      <div id="form-wrapper">
+        <iframe id="gform-frame" src=""></iframe>
+      </div>
+    </div>
+
+    <script>
+      function getLocation() {
+        var status = document.getElementById("status");
+        var btn = document.getElementById("btn-check");
+
+        if (!navigator.geolocation) {
+          status.innerHTML =
+            "<span class='error'>Browser tidak mendukung Geolocation.</span>";
+          return;
+        }
+
+        status.innerHTML = "<div class='loader'></div> Sedang mendeteksi...";
+        btn.disabled = true;
+
+        navigator.geolocation.getCurrentPosition(success, error, {
+          enableHighAccuracy: true,
+          timeout: 30000,
+          maximumAge: 0,
+        });
+      }
+
+      function success(position) {
+        google.script.run
+          .withSuccessHandler(function (response) {
+            var status = document.getElementById("status");
+            var btn = document.getElementById("btn-check");
+
+            if (response.allowed) {
+              status.innerHTML =
+                "<span class='success'>✅ " +
+                response.message +
+                "</span>" +
+                (response.debug
+                  ? "<br><small style='color:#666'>" +
+                    response.debug +
+                    "</small>"
+                  : "");
+              // Tampilkan iframe dan load URL
+              document.getElementById("gform-frame").src = response.url;
+              document.getElementById("form-wrapper").style.display = "block";
+              // Sembunyikan tombol dan instruksi agar fokus ke form
+              btn.style.display = "none";
+              document.getElementById("instruction").style.display = "none";
+            } else {
+              status.innerHTML =
+                "<span class='error'>❌ " +
+                response.message +
+                "</span>" +
+                (response.debug
+                  ? "<br><small style='color:#666'>" +
+                    response.debug +
+                    "</small>"
+                  : "");
+              btn.disabled = false;
+              btn.innerText = "Coba Lagi";
+            }
+          })
+          .checkLocation(position.coords.latitude, position.coords.longitude);
+      }
+
+      function error(err) {
+        var status = document.getElementById("status");
+        var btn = document.getElementById("btn-check");
+        var msg = "Gagal mengambil lokasi.";
+        if (err.code == 1) msg = "Izin lokasi ditolak pengguna.";
+        if (err.code == 2) msg = "Posisi tidak tersedia (sinyal GPS lemah).";
+        if (err.code == 3) msg = "Waktu habis (timeout).";
+
+        status.innerHTML = "<span class='error'>⚠️ " + msg + "</span>";
+        btn.disabled = false;
+        btn.innerText = "Coba Lagi";
+      }
+    </script>
+  </body>
+</html>
